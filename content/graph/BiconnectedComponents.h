@@ -1,48 +1,54 @@
 /**
- * Author: Simon Lindholm
- * Date: 2017-04-17
- * License: CC0
- * Source: folklore
- * Description: Finds all biconnected components in an undirected graph, and
- *  runs a callback for the edges in each. In a biconnected component there
- *  are at least two distinct paths between any two nodes. Note that a node can
- *  be in several components. An edge which is not in a component is a bridge. A node 
- *  is a cut point if (1) Exists in multiple bccs, or (2) Endpoint of a bridge with 
- *  degree > 1 (self loops don't count as degree).
- * Usage:
- *  int eid = 0; g.resize(N);
- *  for each edge (a,b) {
- *    g[a].emplace_back(b, eid);
- *    g[b].emplace_back(a, eid++); }
- *  bicomps([\&](const vi\& edgelist) {...});
- * Time: O(E + V)
- * Status: tested during MIPT ICPC Workshop 2017
+ * Author: BRACU_Monstars
+ * Date: 2026-11-30
+ * Description: Bridge tree (2-edge-connected components) and
+ *  articulation points for a 1-indexed undirected graph.
+ * Time: O(V + E)
  */
 #pragma once
 
-vector<vector<pii>> g;
-vi num, st; int Time;
-template<class F>
-int dfs(int at, int par, F& f) {
-	int me = num[at] = ++Time, top = me;
-	for (auto [y, e] : g[at]) if (e != par) {
-		if (num[y]) {
-			top = min(top, num[y]);
-			if (num[y] < me) st.push_back(e);
-		} else {
-			int si = sz(st), up = dfs(y, e, f);
-			top = min(top, up);
-			if (up == me) {
-				st.push_back(e);
-				f(vi(st.begin() + si, st.end()));
-				st.resize(si);
+struct BridgeTree {
+	int n, m = 0, timer = 0, comp_count = 0;
+	vector<pii> edges; vector<vector<pii>> adj;
+	vi tin, low, comp, comp_sz; vector<vi> comp_nodes, tree;
+	vector<bool> is_bridge, is_cut;
+
+	BridgeTree(int n) : n(n), adj(n + 1), tin(n + 1),
+		low(n + 1), comp(n + 1), is_cut(n + 1) {}
+	void add_edge(int u, int v) {
+		adj[u].push_back({v, m}); adj[v].push_back({u, m});
+		edges.push_back({u, v}); m++;
+	}
+	void dfs_bridges(int u, int p) {
+		tin[u] = low[u] = ++timer; int ch = 0;
+		for (auto [v, id] : adj[u]) if (id != p) {
+			if (tin[v]) low[u] = min(low[u], tin[v]);
+			else {
+				ch++; dfs_bridges(v, id);
+				low[u] = min(low[u], low[v]);
+				if (low[v] > tin[u]) is_bridge[id] = 1;
+				if (p != -1 && low[v] >= tin[u]) is_cut[u] = 1;
 			}
-			else if (up < me) st.push_back(e);
-			else { /* e is a bridge */ }
-  } }
-	return top;
-}
-template<class F> void bicomps(F f) {
-  Time = 0; num.assign(sz(g), 0);
-	rep(i,0,sz(g)) if (!num[i]) dfs(i, -1, f);
-}
+		}
+		if (p == -1 && ch > 1) is_cut[u] = 1;
+	}
+	void dfs_compress(int u, int c) {
+		comp[u] = c; comp_nodes[c].push_back(u); comp_sz[c]++;
+		for (auto [v, id] : adj[u])
+			if (!comp[v] && !is_bridge[id]) dfs_compress(v, c);
+	}
+	void build() {
+		is_bridge.assign(m, 0); is_cut.assign(n + 1, 0);
+		rep(i, 1, n + 1) if (!tin[i]) dfs_bridges(i, -1);
+		comp_nodes.assign(1, {}); comp_sz.assign(1, 0);
+		rep(i, 1, n + 1) if (!comp[i]) {
+			comp_nodes.emplace_back(); comp_sz.push_back(0);
+			dfs_compress(i, ++comp_count);
+		}
+		tree.assign(comp_count + 1, {});
+		rep(id, 0, m) if (is_bridge[id]) {
+			int u = comp[edges[id].first], v = comp[edges[id].second];
+			tree[u].push_back(v); tree[v].push_back(u);
+		}
+	}
+};
