@@ -22,7 +22,6 @@ using namespace std;
 #define vp vector<pii>
 #define vvi vector<vi>
 #define a3 array<int, 3>
-#define a4 array<int, 4>
 #define sz(v) (int)(v).size()
 #define sza(_x) ((int)(_x).size())
 #define all(v) begin(v), end(v)
